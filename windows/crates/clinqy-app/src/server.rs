@@ -71,6 +71,40 @@ async fn handle(pipe: NamedPipeServer, shared: Arc<Shared>) -> std::io::Result<(
         clinqy_core::log::write(&format!("ignored a request without the right token ({})", req.cmd));
         return out.end(json!({"event": "error", "error": "wrong token (~/.config/clinqy/cli-token)"})).await;
     }
+    if req.cmd == "installer-stop" {
+        if shared.agent.is_running() && !flag(&req.args, "interrupt") {
+            return out.end(json!({"event": "busy"})).await;
+        }
+        shared.agent.cancel();
+        let reply = out.end(json!({"event": "ok"})).await;
+        shared.send(UserEvent::Quit);
+        return reply;
+    }
+    if req.cmd == "installer-extension" {
+        let Some(browser) = req.args["browser"].as_str() else {
+            return out.end(json!({"event": "error", "error": "no browser selected"})).await;
+        };
+        let Ok((_, task, _)) = crate::onboard::extension_task(Some(browser)) else {
+            return out.end(json!({"event": "error", "error": "the extension package is unavailable"})).await;
+        };
+        let agent = &shared.agent;
+        if agent.is_running() {
+            return out.end(json!({"event": "error", "error": "Clinqy is busy"})).await;
+        }
+        let events = shared.events.subscribe();
+        agent.submit(&task, RunOptions { background: Some(false), ..Default::default() });
+        let result = tokio::select! {
+            result = follow(events, &mut out, false) => Some(result),
+            _ = lines.next_line() => None,
+        };
+        if !matches!(&result, Some(Ok(()))) {
+            let snapshot = agent.snapshot();
+            if snapshot.running && snapshot.request == task {
+                agent.cancel();
+            }
+        }
+        return result.unwrap_or(Ok(()));
+    }
     dispatch(&req.cmd, req.args.clone(), shared, &mut out).await
 }
 

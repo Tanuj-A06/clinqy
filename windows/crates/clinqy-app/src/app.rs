@@ -338,7 +338,7 @@ pub fn run() -> anyhow::Result<()> {
                         }
                     }
                 });
-                if crate::setup::first_run() {
+                if crate::setup::first_run() && !std::env::args().any(|a| a == "--installer-launch") {
                     ui.show_dashboard("setup");
                 } else if !std::env::args().any(|a| a == "--login") {
                     // Opened by the user (Windows Search, the Start menu), not at sign-in: show it.
@@ -1062,11 +1062,14 @@ impl UiState {
             "extHelp" => crate::setup::show_extension_help(),
             "connect" => {
                 let agent = string("agent");
-                let text = match crate::onboard::connect(&agent) {
-                    Ok(done) => format!("✓ {done}. Restart it to see Clinqy's tools."),
-                    Err(e) => format!("✗ {e}"),
-                };
-                self.set_status(text);
+                let shared = self.shared.clone();
+                tokio::spawn(async move {
+                    let text = match crate::onboard::connect(&agent).await {
+                        Ok(done) => format!("✓ {done}. Restart it to see Clinqy's tools."),
+                        Err(e) => format!("✗ {e}"),
+                    };
+                    shared.send(UserEvent::Status(text));
+                });
             }
             "login" => {
                 crate::setup::set_start_at_login(on);
