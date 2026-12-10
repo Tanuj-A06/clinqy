@@ -6,7 +6,8 @@ use std::time::Duration;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::window::WindowBuilder;
+use tao::platform::windows::IconExtWindows;
+use tao::window::{Icon, WindowBuilder};
 use tokio::sync::oneshot;
 use wry::{WebContext, WebViewBuilder};
 
@@ -45,6 +46,7 @@ pub fn show() -> anyhow::Result<()> {
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
         .with_title("Clinqy setup")
+        .with_window_icon(Icon::from_resource(1, None).ok())
         .with_inner_size(LogicalSize::new(650, 610))
         .with_min_inner_size(LogicalSize::new(430, 440))
         .build(&event_loop)?;
