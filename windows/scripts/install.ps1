@@ -172,23 +172,32 @@ function Restore-Install {
     Remove-OwnedTree $transaction $programs
 }
 
+function Request-AppStop($cli, $stopMode) {
+    $ErrorActionPreference = 'Continue'
+    & $cli __installer-stop $stopMode 2>$null | Out-Null
+    return $LASTEXITCODE
+}
+
 function Stop-InstalledApp {
     $app = Join-Path $dest 'ClinqyApp.exe'
     $processes = @(Get-Process ClinqyApp -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $app })
     if (!$processes) { return }
     $cli = Join-Path $source 'clinqy.exe'
     $stopMode = if ($Interrupt) { '--interrupt' } else { '--idle' }
-    $ErrorActionPreference = 'Continue'
-    & $cli __installer-stop $stopMode 2>$null | Out-Null
-    $result = $LASTEXITCODE
-    $ErrorActionPreference = 'Stop'
-    switch ($result) {
+    switch (Request-AppStop $cli $stopMode) {
         0 { }
         10 { throw [InvalidOperationException]::new('CLINQY_TASK_RUNNING') }
         13 {
-            # Older apps cannot quit over IPC, but the CLI confirmed the task status over the pipe.
+            # The legacy Dashboard can hide to the tray instead of quitting.
             foreach ($process in $processes) {
-                if (!$process.CloseMainWindow()) { Stop-Process -InputObject $process -ErrorAction Stop }
+                if ($process.HasExited -or ($process.CloseMainWindow() -and $process.WaitForExit(1000))) { continue }
+                # shortcut: Legacy apps cannot reserve shutdown, so recheck their task status before terminating.
+                $result = Request-AppStop $cli $stopMode
+                if ($process.HasExited) { continue }
+                if ($result -eq 10) { throw [InvalidOperationException]::new('CLINQY_TASK_RUNNING') }
+                if ($result -ne 13) { throw 'Clinqy did not respond to the installer. Quit it from the tray menu, then retry.' }
+                try { Stop-Process -InputObject $process -ErrorAction Stop }
+                catch { if (!$process.HasExited) { throw } }
             }
         }
         default {

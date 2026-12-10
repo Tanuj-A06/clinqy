@@ -72,10 +72,13 @@ async fn handle(pipe: NamedPipeServer, shared: Arc<Shared>) -> std::io::Result<(
         return out.end(json!({"event": "error", "error": "wrong token (~/.config/clinqy/cli-token)"})).await;
     }
     if req.cmd == "installer-stop" {
-        if shared.agent.is_running() && !flag(&req.args, "interrupt") {
+        let interrupt = flag(&req.args, "interrupt");
+        if !shared.agent.reserve_shutdown(interrupt) {
             return out.end(json!({"event": "busy"})).await;
         }
-        shared.agent.cancel();
+        if interrupt {
+            shared.agent.cancel();
+        }
         let reply = out.end(json!({"event": "ok"})).await;
         shared.send(UserEvent::Quit);
         return reply;
@@ -88,11 +91,10 @@ async fn handle(pipe: NamedPipeServer, shared: Arc<Shared>) -> std::io::Result<(
             return out.end(json!({"event": "error", "error": "the extension package is unavailable"})).await;
         };
         let agent = &shared.agent;
-        if agent.is_running() {
-            return out.end(json!({"event": "error", "error": "Clinqy is busy"})).await;
-        }
         let events = shared.events.subscribe();
-        agent.submit(&task, RunOptions { background: Some(false), ..Default::default() });
+        if !agent.submit(&task, RunOptions { background: Some(false), ..Default::default() }) {
+            return out.end(json!({"event": "error", "error": "Clinqy is busy or shutting down"})).await;
+        }
         let result = tokio::select! {
             result = follow(events, &mut out, false) => Some(result),
             _ = lines.next_line() => None,
@@ -195,13 +197,12 @@ async fn dispatch(cmd: &str, args: Value, shared: Arc<Shared>, out: &mut Out) ->
             if task.trim().is_empty() {
                 return out.end(json!({"event": "error", "error": "no task"})).await;
             }
-            if agent.is_running() {
-                return out.end(json!({"event": "error", "error": "Clinqy is busy with another task; try again when it's done (or `clinqy stop`)"})).await;
-            }
             let rx = shared.events.subscribe();
             let test = flag(&args, "test");
             let opts = RunOptions { test, dry: flag(&args, "dry"), provider: provider_of(&args), review_in_tests: flag(&args, "review"), save_in_tests: flag(&args, "save"), background: flag(&args, "background").then_some(true), ..Default::default() };
-            agent.submit(&task, opts);
+            if !agent.submit(&task, opts) {
+                return out.end(json!({"event": "error", "error": "Clinqy cannot start the task. It may be busy or shutting down."})).await;
+            }
             follow(rx, out, !test).await
         }
         "workflow" => {
@@ -233,7 +234,9 @@ async fn dispatch(cmd: &str, args: Value, shared: Arc<Shared>, out: &mut Out) ->
             let _ = std::fs::remove_file(&report);
             let rx = shared.events.subscribe();
             let model = args["model"].as_str().map(String::from);
-            agent.run_qa(&name, &test, compiled, flag(&args, "relearn"), model, provider_of(&args), report.clone());
+            if !agent.run_qa(&name, &test, compiled, flag(&args, "relearn"), model, provider_of(&args), report.clone()) {
+                return out.end(json!({"event": "error", "error": "Clinqy is busy or shutting down"})).await;
+            }
             let _ = follow(rx, out, false).await;
             // The report is written once the run has wrapped up.
             for _ in 0..40 {

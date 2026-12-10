@@ -264,18 +264,17 @@ pub fn run() -> anyhow::Result<()> {
                 if shared.agent.is_running() {
                     continue;
                 }
-                if let Some(item) = clinqy_core::scheduler::take_due() {
-                    clinqy_core::log::write(&format!("scheduled run: {}", item.request));
-                    shared.agent.submit(&item.request, RunOptions::default());
+                if shared.agent.run_due_schedule() {
                     continue;
                 }
                 let hm = chrono::Local::now().format("%H:%M").to_string();
                 let today = chrono::Local::now().format("%Y-%m-%d").to_string();
                 for mut wf in workflow::workflows().all() {
                     if wf.schedule.as_deref() == Some(hm.as_str()) && !wf.last_scheduled_run.as_deref().map(|d| d.starts_with(&today)).unwrap_or(false) {
-                        wf.last_scheduled_run = Some(chrono::Local::now().to_rfc3339());
-                        workflow::workflows().update(wf.clone());
-                        shared.agent.run_workflow(&wf.name, Default::default());
+                        if shared.agent.run_workflow(&wf.name, Default::default()) {
+                            wf.last_scheduled_run = Some(chrono::Local::now().to_rfc3339());
+                            workflow::workflows().update(wf);
+                        }
                         break;
                     }
                 }
@@ -1043,8 +1042,9 @@ impl UiState {
                     } else if t.review_reason.as_deref().unwrap_or("").contains("Private values") {
                         self.set_status("Rewrite that request without secrets first.");
                     } else {
-                        tasks().cancel_queued(&id);
-                        self.agent().submit(&t.request, RunOptions { background: Some(t.background), ..Default::default() });
+                        if self.agent().submit(&t.request, RunOptions { background: Some(t.background), ..Default::default() }) {
+                            tasks().cancel_queued(&id);
+                        }
                     }
                 }
             }
