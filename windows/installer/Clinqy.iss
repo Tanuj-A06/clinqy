@@ -1,3 +1,7 @@
+#if (PREPROCVER >> 8) != (EncodeVer(6, 7, 4, 0) >> 8)
+  #error Install Inno Setup 6.7.4 to build the Clinqy installer.
+#endif
+
 #ifndef ClinqyVersion
   #error ClinqyVersion must come from windows/Cargo.toml
 #endif

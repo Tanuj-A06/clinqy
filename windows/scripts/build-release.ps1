@@ -9,7 +9,6 @@ $repo = Split-Path -Parent $windows
 $dist = Join-Path $windows 'dist'
 $exe = Join-Path $dist 'Clinqy-windows-x64.exe'
 $zip = Join-Path $dist 'Clinqy-windows-x64.zip'
-$compilerVersion = [version]'6.7.4'
 $version = [regex]::Match((Get-Content -Raw -LiteralPath (Join-Path $windows 'Cargo.toml')), '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"').Groups[1].Value
 if (!$version) { throw 'Could not read the Windows workspace version from Cargo.toml.' }
 foreach ($old in $exe, "$exe.sha256", "$zip.sha256") {
@@ -61,12 +60,7 @@ if (!$compiler -and ${env:ProgramFiles(x86)}) {
     $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
 }
 if (!$compiler -or !(Test-Path -LiteralPath $compiler -PathType Leaf)) {
-    throw "The ZIP is ready. Install Inno Setup $compilerVersion and put ISCC.exe on PATH to build the EXE."
-}
-$info = (Get-Item -LiteralPath $compiler).VersionInfo
-$installedVersion = [version]::new($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart)
-if ($installedVersion -ne $compilerVersion) {
-    throw "The ZIP is ready. ISCC.exe is $installedVersion. Install Inno Setup $compilerVersion to build the EXE."
+    throw 'The ZIP is ready. Install Inno Setup 6.7.4 and put ISCC.exe on PATH to build the EXE.'
 }
 try {
     & $compiler "/O$dist" "/DClinqyVersion=$version" (Join-Path $windows 'installer\Clinqy.iss')
