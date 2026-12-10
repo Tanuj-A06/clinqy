@@ -25,11 +25,12 @@ cargo clippy -p clinqy-core --all-targets -- -D warnings
 
 **Requirements:** Windows 10 (1903+) or 11, x64. WebView2 (built into Windows 11 and current Windows 10).
 
-1. [Download the Windows installer](https://clinqy.vercel.app/api/windows-download?asset=exe) and run
+1. [Download Clinqy for Windows](https://clinqy.vercel.app/api/windows-download?asset=preferred) and run
    `Clinqy-windows-x64.exe`. It installs to `%LOCALAPPDATA%\Programs\Clinqy`, adds desktop and Start menu shortcuts,
    adds `clinqy` to PATH for new terminals, and starts Clinqy. SmartScreen may warn because the installer is unsigned.
 2. In guided setup, choose whether Clinqy can send a model test and use your mouse to load its extension. Follow any
    instructions to sign in, restart a coding agent, or load the extension manually. You can retry or finish later.
+   If the current release serves a ZIP, extract it and run **Install Clinqy.bat**, then run `clinqy setup` in a new terminal.
 
 For a script-based install, the release ZIP still includes **Install Clinqy.bat** and PowerShell support. Use the setup
 prompt in the [main README](../README.md#setup-on-windows), or extract the ZIP and run the batch file.
@@ -129,8 +130,9 @@ The release build writes the ZIP, EXE, and both SHA-256 checksum files to `windo
 or the compiler fails, the build returns an error and the ZIP remains available. To open guided setup again after
 installing WebView2, run `& "$env:LOCALAPPDATA\Programs\Clinqy\ClinqyApp.exe" --installer-setup` in PowerShell.
 
-For a Windows release, upload the ZIP, EXE, checksum files, and `windows/scripts/install.ps1` to the same
-`windows-vX.Y.Z` GitHub release. Publish once all assets are attached. The website button needs the EXE.
+For the first EXE release, set the Windows workspace to a version newer than 0.3.3 so existing clients can update.
+Upload the ZIP, EXE, checksum files, and `windows/scripts/install.ps1` to the matching `windows-vX.Y.Z` GitHub release.
+Publish once all assets are attached. The website serves the ZIP until the current release includes an EXE.
 `clinqy update` continues to verify and install the ZIP. Use the EXE to migrate from releases older than 0.3.1.
 After an EXE install, use ZIPs from that release or newer so the uninstaller knows about the EXE's shortcuts.
 

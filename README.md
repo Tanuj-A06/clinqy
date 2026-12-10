@@ -12,7 +12,7 @@ Clinqy is a macOS menu-bar assistant that uses your Mac the way you would. Press
 "message mom I'll be late"           "in the background, add a reminder to call Raj"
 ```
 
-> **On Windows?** Clinqy runs there too, with the same browser extension, settings and workflows. [**Download it for Windows**](https://clinqy.vercel.app/api/windows-download?asset=exe) and see [Setup on Windows](#setup-on-windows).
+> **On Windows?** Clinqy runs there too, with the same browser extension, settings and workflows. [**Download it for Windows**](https://clinqy.vercel.app/api/windows-download?asset=preferred) and see [Setup on Windows](#setup-on-windows).
 
 ## Setup guide
 
@@ -77,7 +77,7 @@ While a task runs, Clinqy uses an IOKit `PreventUserIdleSystemSleep` assertion t
 
 Mac releases use `MAC_VERSION` as the version source. `./make-dmg.sh` builds `dist/Clinqy.dmg` and a portable SHA-256 file; `./scripts/verify-mac-release.sh` checks the signed bundle and bundled extension. After committing and pushing release sources, maintainers run `./scripts/stage-mac-release.sh` on the signing Mac to upload a draft using the existing certificate. Merging into `main` runs Mac checks; only a successful main-branch check can publish a staged draft whose Mac sources match the merged commit. Windows stays the repository's latest release. The website, README and setup prompt use a stable Mac download endpoint that selects published Mac releases, so drafts and merge-time publishing do not break download links. No signing private key is uploaded to CI.
 
-The Windows download button serves the EXE. PowerShell installs and `clinqy update` use the ZIP. See the [Windows release instructions](windows/README.md#build-from-source) for the assets to publish together.
+The Windows download button serves the EXE when the current release includes it, with the ZIP as a fallback. PowerShell installs and `clinqy update` use the ZIP. See the [Windows release instructions](windows/README.md#build-from-source) for the assets to publish together.
 
 ## Telegram tasks and attachments (Mac)
 
@@ -149,11 +149,11 @@ See [computer-use research and validation boundaries](docs/computer-use-research
 
 Clinqy needs Windows 10 (1903 or later) or Windows 11 on x64, with the Microsoft WebView2 Runtime. You can install it without admin rights.
 
-**1. [Download the Windows installer](https://clinqy.vercel.app/api/windows-download?asset=exe)** and run `Clinqy-windows-x64.exe`. It installs Clinqy to `%LOCALAPPDATA%\Programs\Clinqy`, creates desktop and Start menu shortcuts, and adds `clinqy` to PATH for new terminals. Clinqy is unsigned, so SmartScreen may show a warning.
+**1. [Download Clinqy for Windows](https://clinqy.vercel.app/api/windows-download?asset=preferred)** and run `Clinqy-windows-x64.exe`. If you get a ZIP, extract it and run **Install Clinqy.bat**. Clinqy is unsigned, so SmartScreen may show a warning.
 
-**2. Follow guided setup.** Clinqy can test your model, connect detected coding agents, and use your mouse to load its browser extension. It will tell you if you need to sign in or load the extension manually. You can finish setup later.
+**2. Follow guided setup.** Clinqy can test your model, connect detected coding agents, and use your mouse to load its browser extension. You can finish setup later. If you installed from the ZIP, run `clinqy setup` in a new terminal or use the optional prompt below.
 
-**3. Tap Ctrl+Alt** and ask something. For updates, run `clinqy update` on 0.3.1 or newer. For older versions, run the EXE. To remove the app, select **Uninstall Clinqy** from the Start menu. The uninstaller keeps your data unless you run `uninstall.ps1 -Purge`.
+**3. Tap Ctrl+Alt** and ask something. Run `clinqy update` on 0.3.1 or newer. For older versions, use the download above. To remove the app, select **Uninstall Clinqy** from the Start menu or run `Uninstall Clinqy.bat` from the installation folder. The uninstaller keeps your data unless you run `uninstall.ps1 -Purge`.
 
 **Optional PowerShell setup.** Paste the prompt into your coding agent to install from the ZIP and run setup commands. To pick a model, set the first line to a provider such as `claude`, `codex` or `ollama`.
 

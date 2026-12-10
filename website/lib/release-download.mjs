@@ -17,9 +17,8 @@ export function newestReleaseAsset(releases, platform, kind='default') {
     const valid=name=>assets.find(asset=>asset?.name===name &&
       typeof asset.browser_download_url==='string' && asset.browser_download_url.startsWith(prefix));
     if (!required.every(valid)) return [];
-    const asset=kind==='exe'
-      ? assets.find(asset=>asset?.name===filename && asset.browser_download_url===prefix+filename)
-      : valid(filename);
+    const exe=assets.find(asset=>asset?.name===windowsExe && asset.browser_download_url===prefix+windowsExe);
+    const asset=kind==='preferred' ? exe ?? valid(settings.files.default) : kind==='exe' ? exe : valid(filename);
     return [{ version:match.slice(1).join('.'), parts:match.slice(1).map(Number), url:asset?.browser_download_url }];
   });
   candidates.sort((a,b)=>{
@@ -30,7 +29,7 @@ export function newestReleaseAsset(releases, platform, kind='default') {
   return found?.url ? {version:found.version,url:found.url} : null;
 }
 function downloadName(platform, kind) {
-  if (platform==='windows' && kind==='exe') return windowsExe;
+  if (platform==='windows' && (kind==='exe' || kind==='preferred')) return windowsExe;
   const files=platforms[platform]?.files;
   return files && Object.hasOwn(files,kind) ? files[kind] : undefined;
 }

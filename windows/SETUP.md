@@ -8,9 +8,11 @@ Run the installer and follow guided setup. This guide also covers the optional s
 
 ## 1. Download and install
 
-1. [Download the Windows installer](https://clinqy.vercel.app/api/windows-download?asset=exe).
+1. [Download Clinqy for Windows](https://clinqy.vercel.app/api/windows-download?asset=preferred).
 2. Run **`Clinqy-windows-x64.exe`** and follow the wizard. If the installer reports missing WebView2, install it
    from the Microsoft link in the wizard.
+
+If the current release serves a ZIP, extract it and run **Install Clinqy.bat**, then run `clinqy setup` in a new terminal.
 
 SmartScreen may show a warning because the installer is unsigned. The release provides a SHA-256 checksum for the download.
 
@@ -156,8 +158,7 @@ are kept. It won't start while a task is running. Restart any connected coding a
 
 `clinqy update --check` only looks. `UPDATE_CHECK=off` in the settings file stops the check at launch.
 
-**On 0.3.0 or older?** Download and run the latest Windows EXE to upgrade. The ZIP remains available as a
-script-based alternative.
+**On 0.3.0 or older?** Use the Windows download at the top of this guide to upgrade.
 
 **Uninstall:** select **Uninstall Clinqy** in the Start menu, or run `Uninstall Clinqy.bat` in
 `%LOCALAPPDATA%\Programs\Clinqy`. This removes Clinqy's shortcuts, PATH entry, login item, and `clinqy://` links while
