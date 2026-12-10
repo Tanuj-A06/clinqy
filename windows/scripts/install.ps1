@@ -95,15 +95,16 @@ function Get-UserPath {
     } finally { $key.Dispose() }
 }
 
-function Get-LinkLocations {
-    $start = [Environment]::GetFolderPath('Programs')
-    $desktop = [Environment]::GetFolderPath('DesktopDirectory')
-    if (-not $start -or -not $desktop) { throw 'Windows could not locate the Start menu or desktop.' }
-    @{
-        Start = Join-Path $start 'Clinqy.lnk'
-        Desktop = Join-Path $desktop 'Clinqy.lnk'
-        Uninstall = Join-Path $start 'Uninstall Clinqy.lnk'
+function Get-LinkPath($name) {
+    if ($name -eq 'Desktop') {
+        $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+        if ($desktop) { Join-Path $desktop 'Clinqy.lnk' }
+        return
     }
+    $start = [Environment]::GetFolderPath('Programs')
+    if (!$start) { throw 'Windows could not locate the Start menu.' }
+    $filename = if ($name -eq 'Uninstall') { 'Uninstall Clinqy.lnk' } else { 'Clinqy.lnk' }
+    Join-Path $start $filename
 }
 
 function Same-File($left, $right) {
@@ -140,10 +141,10 @@ function Restore-Install {
             if (!(Test-Path -LiteralPath $incoming) -and (Test-Path -LiteralPath $to)) { Move-Owned $to $incoming }
             if (Test-Path -LiteralPath $backup) { Move-Owned $backup $to }
         }
-        $links = Get-LinkLocations
         foreach ($name in $journal.Links) {
             if (!$name) { continue }
-            $path = $links[$name]
+            $path = Get-LinkPath $name
+            if (!$path) { continue }
             Assert-PlainPath $path
             $pendingLink = "$path.clinqy-$($journal.ShortcutSuffix).tmp"
             Assert-PlainPath $pendingLink
@@ -283,11 +284,12 @@ try {
         $journal.NewLogin = '"{0}" --login' -f (Join-Path $dest 'ClinqyApp.exe')
     }
 
-    $links = Get-LinkLocations
+    $links = @{}
     $shell = New-Object -ComObject WScript.Shell
     $names = if ($Installer) { 'Start', 'Desktop', 'Uninstall' } else { 'Start' }
     foreach ($name in $names) {
-        $path = $links[$name]
+        $path = Get-LinkPath $name
+        if (!$path) { continue }
         Assert-PlainPath (Split-Path -Parent $path)
         Assert-PlainPath $path
         $target = Join-Path $dest $(if ($name -eq 'Uninstall') { 'Uninstall Clinqy.bat' } else { 'ClinqyApp.exe' })
@@ -299,6 +301,7 @@ try {
         $link.TargetPath = $target
         $link.WorkingDirectory = $dest
         $link.Save()
+        $links[$name] = $path
         $journal.Links += $name
     }
 
