@@ -13,6 +13,7 @@
     ul { list-style: none; padding: 0; margin: 16px 0; }
     li { border-bottom: 1px solid GrayText; padding: 8px 0; overflow-wrap: anywhere; }
     li div { margin-top: 2px; }
+    li button { margin-top: 6px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; }
     button { font: inherit; border: 1px solid GrayText; border-radius: 5px; padding: 6px 13px; }
     button:focus-visible, input:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
@@ -39,16 +40,27 @@
     const send = action => window.ipc.postMessage(JSON.stringify(action));
     const start = byId("start"), cancel = byId("cancel"), finish = byId("finish");
     const items = new Map();
-    start.onclick = () => {
-      byId("steps").replaceChildren();
-      items.clear();
+    let busy = false;
+    const updateRetries = () => {
+      const appReady = items.get("app")?.status === "ready";
+      for (const item of items.values()) {
+        item.retry.hidden = busy || item.status === "ready" || (!appReady && item.step.kind !== "app");
+        item.retry.textContent = item.status === "pending" ? "Start" : "Retry";
+        item.retry.setAttribute("aria-label", item.retry.textContent + " " + item.name);
+      }
+    };
+    function run(step) {
+      if (busy) return;
+      busy = true;
+      updateRetries();
       byId("choices").disabled = true;
       byId("summary").textContent = "Setup in progress.";
       start.hidden = finish.hidden = true;
       cancel.hidden = cancel.disabled = false;
       cancel.focus();
-      send({action: "start", model: byId("model").checked, extension: byId("extension").checked});
-    };
+      send({action: "run", step, model: byId("model").checked, extension: byId("extension").checked});
+    }
+    start.onclick = () => run();
     cancel.onclick = () => {
       cancel.disabled = true;
       byId("summary").textContent = "Cancelling setup…";
@@ -57,34 +69,44 @@
     finish.onclick = () => send({action: "finish"});
     window.reportProgress = data => {
       if (data.event === "step") {
-        let item = items.get(data.name);
+        const key = data.step.kind === "agent" ? "agent:" + data.step.agent : data.step.kind;
+        let item = items.get(key);
         if (!item) {
-          item = document.createElement("li");
-          item.append(document.createElement("strong"), document.createElement("div"));
-          byId("steps").append(item);
-          items.set(data.name, item);
+          const row = document.createElement("li");
+          const title = document.createElement("strong");
+          const detail = document.createElement("div");
+          const retry = document.createElement("button");
+          retry.onclick = () => run(data.step);
+          row.append(title, detail, retry);
+          byId("steps").append(row);
+          item = {title, detail, retry, step: data.step, name: data.name};
+          items.set(key, item);
         }
-        const labels = {working: "In progress", ready: "Ready", needs_action: "Needs attention"};
-        item.firstChild.textContent = data.name + " · " + labels[data.status];
-        item.lastChild.textContent = data.detail;
-        item.dataset.status = data.status;
+        const labels = {pending: "Pending", working: "In progress", ready: "Ready", needs_action: "Needs attention"};
+        item.title.textContent = data.name + " · " + labels[data.status];
+        item.detail.textContent = data.detail;
+        item.status = data.status;
+        updateRetries();
         return;
       }
+      busy = false;
       for (const item of items.values()) {
-        if (item.dataset.status === "working") {
-          item.firstChild.textContent = item.firstChild.textContent.replace("In progress", "Interrupted");
+        if (item.status === "working") {
+          item.title.textContent = item.name + " · Interrupted";
+          item.status = "interrupted";
         }
       }
-      byId("summary").textContent = data.complete ? "Clinqy is ready. Press Ctrl+Alt to open it."
+      const complete = items.size > 0 && [...items.values()].every(item => item.status === "ready");
+      byId("summary").textContent = complete ? "Clinqy is ready. Press Ctrl+Alt to open it."
         : data.cancelled ? "Setup cancelled. Clinqy is installed and setup is incomplete."
         : "Clinqy is installed. Review the steps that still need attention.";
       byId("choices").disabled = false;
       cancel.hidden = true;
-      start.hidden = data.complete;
-      start.textContent = "Retry";
       finish.hidden = false;
       finish.textContent = "Finish";
-      (data.complete ? finish : start).focus();
+      updateRetries();
+      const next = [...items.values()].find(item => !item.retry.hidden);
+      (next?.retry ?? finish).focus();
     };
   </script>
 </body>
